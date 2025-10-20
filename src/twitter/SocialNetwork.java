@@ -3,9 +3,14 @@
  */
 package twitter;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * SocialNetwork provides methods that operate on a social network.
@@ -40,9 +45,30 @@ public class SocialNetwork {
      *         All the Twitter usernames in the returned social network must be
      *         either authors or @-mentions in the list of tweets.
      */
-    public static Map<String, Set<String>> guessFollowsGraph(List<Tweet> tweets) {
-        throw new RuntimeException("not implemented");
-    }
+	
+
+	
+	public static Map<String, Set<String>> guessFollowsGraph(List<Tweet> tweets) {
+	    Map<String, Set<String>> followsGraph = new HashMap<>();
+	    Pattern mentionPattern = Pattern.compile("(?i)@(\\w+)"); // case-insensitive
+
+	    for (Tweet tweet : tweets) {
+	        String author = tweet.getAuthor().toLowerCase();
+	        Matcher matcher = mentionPattern.matcher(tweet.getText());
+
+	        // ensure author exists in graph
+	        followsGraph.putIfAbsent(author, new HashSet<>());
+
+	        while (matcher.find()) {
+	            String mentionedUser = matcher.group(1).toLowerCase();
+	            if (!mentionedUser.equals(author)) { // cannot follow self
+	                followsGraph.get(author).add(mentionedUser);
+	            }
+	        }
+	    }
+
+	    return followsGraph;
+	}
 
     /**
      * Find the people in a social network who have the greatest influence, in
@@ -53,8 +79,34 @@ public class SocialNetwork {
      * @return a list of all distinct Twitter usernames in followsGraph, in
      *         descending order of follower count.
      */
-    public static List<String> influencers(Map<String, Set<String>> followsGraph) {
-        throw new RuntimeException("not implemented");
-    }
+	public static List<String> influencers(Map<String, Set<String>> followsGraph) {
+	    Map<String, Integer> followerCount = new HashMap<>();
+
+	    // Step 1: Initialize all users with 0 followers
+	    for (String user : followsGraph.keySet()) {
+	        followerCount.putIfAbsent(user.toLowerCase(), 0);
+	        for (String followed : followsGraph.get(user)) {
+	            followerCount.putIfAbsent(followed.toLowerCase(), 0);
+	        }
+	    }
+
+	    // Step 2: Count followers
+	    for (String user : followsGraph.keySet()) {
+	        for (String followed : followsGraph.get(user)) {
+	            followerCount.put(followed.toLowerCase(),
+	                    followerCount.getOrDefault(followed.toLowerCase(), 0) + 1);
+	        }
+	    }
+
+	    // Step 3: Sort by follower count in descending order
+	    List<String> sortedUsers = new ArrayList<>(followerCount.keySet());
+	    sortedUsers.sort((a, b) -> {
+	        int cmp = followerCount.get(b) - followerCount.get(a);
+	        if (cmp == 0) return a.compareTo(b); // optional: alphabetical tie-break
+	        return cmp;
+	    });
+
+	    return sortedUsers;
+	}
 
 }
